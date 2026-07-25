@@ -1,37 +1,34 @@
 import argparse
-import os
+import sys
 from scanner import get_valid_files
 from map_repo import map_validated_files
 
 def main():
-    parser = argparse.ArgumentParser(description="AI Repository Structural Mapper")
-    parser.add_argument(
-        "root_dir", 
-        nargs="?", 
-        default=".", 
-        help="The target repository root directory to map"
-    )
-    # Feature 2: Added optional argument for output file export
-    parser.add_argument(
-        "-o", "--output",
-        default=None,
-        help="Path to save the generated markdown map (e.g., repository_map.md)"
-    )
+    # Corrected: Initialize the ArgumentParser directly
+    parser = argparse.ArgumentParser(description="AI Repository Mapper with Code Dumping")
+    
+    parser.add_argument("target_dir", type=str, nargs="?", default="./", help="Target directory to scan")
+    parser.add_argument("--output", type=str, default="codebase_map.md", help="Output Markdown file")
+    
+    # Code Dumping Flags
+    parser.add_argument("--dump", choices=["none", "logic", "all"], default="none", 
+                        help="Dump full source code. 'logic' for programming files, 'all' for nuclear option.")
+    parser.add_argument("--dump-files", nargs="+", default=[], 
+                        help="Specific files to dump completely (e.g., --dump-files main.py utils.js)")
+    parser.add_argument("--dump-smart", nargs="+", default=[], 
+                        help="Target file to dump, plus automatically attempt to dump its local imports.")
+
     args = parser.parse_args()
 
-    if not os.path.isdir(args.root_dir):
-        print(f"Error: Path '{args.root_dir}' is not a valid directory.")
-        return
-
-    print(f"Scanning directory: {os.path.abspath(args.root_dir)}")
-    valid_files = get_valid_files(args.root_dir)
+    print(f"Scanning target directory: {args.target_dir}")
+    valid_files = get_valid_files(args.target_dir)
 
     if not valid_files:
-        print("No supported source code files found matching extraction criteria.")
-        return
+        print("No valid files found. Exiting.")
+        sys.exit(0)
 
-    # Pass the output file target path downstream
-    map_validated_files(valid_files, output_file=args.output)
+    print(f"Found {len(valid_files)} valid files. Starting AST mapping...")
+    map_validated_files(valid_files, args.output, dump_mode=args.dump, dump_files=args.dump_files, dump_smart=args.dump_smart)
 
 if __name__ == "__main__":
     main()

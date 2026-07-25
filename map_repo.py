@@ -1,81 +1,121 @@
 import os
-from parser_engine import extract_signatures
+import re
+from parser_engine import extract_signatures, extract_specific_symbols
 
-def render_visual_tree(file_list: list[str]) -> list[str]:
-    """Builds a text-based directory tree and returns it as a list of strings."""
-    tree = {}
-    for file_path in file_list:
-        clean_path = os.path.normpath(file_path)
-        parts = clean_path.split(os.sep)
-        if parts[0] == '.':
-            parts = parts[1:]
-            
-        current_layer = tree
-        for part in parts:
-            current_layer = current_layer.setdefault(part, {})
+LOGIC_EXTENSIONS = {".py", ".js", ".ts", ".go", ".cpp", ".c", ".java", ".rb", ".php"}
 
-    def build_tree_lines(node: dict, prefix: str = "") -> list[str]:
-        lines = []
-        items = sorted(node.keys())
-        for index, item in enumerate(items):
-            is_last = (index == len(items) - 1)
-            connector = "└── " if is_last else "├── "
-            lines.append(f"{prefix}{connector}{item}")
-            if node[item]:
-                next_prefix = prefix + ("    " if is_last else "│   ")
-                lines.extend(build_tree_lines(node[item], next_prefix))
-        return lines
+def parse_smart_imports(target_file: str, all_files: list[str]) -> dict[str, set[str]]:
+    """
+    Parses a file to find named imports and links them to local project files.
+    Returns a mapping of { local_file_path: { set_of_imported_symbols } }
+    """
+    if not os.path.exists(target_file):
+        return {}
 
-    return ["."] + build_tree_lines(tree)
+    with open(target_file, "r", encoding="utf-8", errors="ignore") as f:
+        content = f.read()
 
+    # Patterns to extract both the module name AND the specific symbols being imported
+    # Python: from module import func1, ClassA
+    py_pattern = r"from\s+([.\w]+)\s+import\s+([\w\s,]+)"
+    # JS/TS: import { func1, ClassA } from "./module"
+    js_pattern = r"import\s+{(.*?)}\s+from\s+['\"](.*?)['\"]"
 
-def map_validated_files(file_list: list[str], output_file: str = None):
-    """Processes files, prints to console, and writes a Markdown map to disk if specified."""
-    output_buffer = []
+    dependencies = {}
 
-    def log_line(text=""):
-        """Helper to output text to both stdout and our file buffer."""
-        print(text)
-        output_buffer.append(text)
-
-    log_line("=" * 60)
-    log_line(" PROJECT STRUCTURE HIERARCHY")
-    log_line("=" * 60)
-    
-    # Generate tree lines and append to buffer
-    tree_lines = render_visual_tree(file_list)
-    for line in tree_lines:
-        log_line(line)
+    # Parse Python Imports
+    for match in re.findall(py_pattern, content):
+        module_part, symbols_part = match
+        module_name = module_part.split(".")[-1].lower()
+        symbols = {s.strip() for s in symbols_part.split(",") if s.strip()}
         
-    log_line("\n" + "=" * 60)
-    log_line(" RUNNING SYSTEMATIC AST STRUCTURAL MAPPING")
-    log_line("=" * 60 + "\n")
+        for file_path in all_files:
+            base_name = os.path.splitext(os.path.basename(file_path))[0].lower()
+            if base_name == module_name and file_path != target_file:
+                dependencies[file_path] = dependencies.get(file_path, set()).union(symbols)
 
-    # Extract code definitions
+    # Parse JS/TS Imports
+    for match in re.findall(js_pattern, content):
+        symbols_part, module_part = match
+        module_name = module_part.split("/")[-1].split(".")[0].lower()
+        symbols = {s.strip() for s in symbols_part.split(",") if s.strip()}
+
+        for file_path in all_files:
+            base_name = os.path.splitext(os.path.basename(file_path))[0].lower()
+            if base_name == module_name and file_path != target_file:
+                dependencies[file_path] = dependencies.get(file_path, set()).union(symbols)
+
+    return dependencies
+
+def map_validated_files(file_list: list[str], output_file: str = "codebase_map.md", dump_mode="none", dump_files=None, dump_smart=None):
+    """Generates an optimized map focusing strictly on requested targets and slices."""
+    dump_files = dump_files or []
+    dump_smart = dump_smart or []
+    
+    # Track exactly what output needs to be written
+    full_dump_targets = set()
+    sliced_dump_targets = {} # file_path -> set of symbols
+
+    # Check if user invoked any specific filtering flag
+    is_filtering_active = (dump_mode != "none") or bool(dump_files) or bool(dump_smart)
+
+    # Resolve full dumps (Options 1 & 2)
+    if dump_mode == "all":
+        full_dump_targets.update(file_list)
+    elif dump_mode == "logic":
+        full_dump_targets.update([f for f in file_list if os.path.splitext(f)[1] in LOGIC_EXTENSIONS])
+    
+    for target in dump_files:
+        matched = [f for f in file_list if target in f]
+        full_dump_targets.update(matched)
+
+    # Resolve Level 1 Smart Slicing (Option 3)
+    for target in dump_smart:
+        matched = [f for f in file_list if target in f]
+        for m in matched:
+            full_dump_targets.add(m)  # The parent file is dumped completely
+            # Find its internal dependencies
+            slices = parse_smart_imports(m, file_list)
+            for dep_file, symbols in slices.items():
+                if dep_file not in full_dump_targets:
+                    sliced_dump_targets[dep_file] = sliced_dump_targets.get(dep_file, set()).union(symbols)
+
+    output_lines = ["# Codebase Map\n"]
+
     for file_path in file_list:
-        if not os.path.exists(file_path):
-            continue
-            
         ext = os.path.splitext(file_path)[1]
-        try:
-            map_output = extract_signatures(file_path, ext)
-            if map_output:
-                log_line(map_output)
-                log_line("=" * 60)
-        except Exception as e:
-            log_line(f"--- Error Parsing File: {file_path} ---")
-            log_line(f"Details: {e}\n" + "=" * 60)
+        
+        # Scenario A: Full Dump Requested
+        if file_path in full_dump_targets:
+            output_lines.append(f"### File: {file_path} (FULL SOURCE)")
+            output_lines.append(f"```{ext.replace('.', '')}")
+            try:
+                with open(file_path, "r", encoding="utf-8", errors="replace") as f:
+                    output_lines.append(f.read())
+            except Exception as e:
+                output_lines.append(f"// Error reading file: {e}")
+            output_lines.append("```\n")
+            
+        # Scenario B: Smart Sliced Component Requested
+        elif file_path in sliced_dump_targets:
+            symbols_to_extract = sliced_dump_targets[file_path]
+            sliced_code = extract_specific_symbols(file_path, ext, symbols_to_extract)
+            if sliced_code:
+                output_lines.append(f"### File: {file_path} (SLICED CONTEXT - Targets: {', '.join(symbols_to_extract)})")
+                output_lines.append(f"```{ext.replace('.', '')}")
+                output_lines.append(sliced_code)
+                output_lines.append("```\n")
 
-    # Serialize to disk if flag is specified
-    if output_file:
-        try:
-            # Wrap output inside markdown blocks for clean LLM ingestion
-            with open(output_file, "w", encoding="utf-8") as f:
-                f.write("# Codebase Structural Map\n\n")
-                f.write("```text\n")
-                f.write("\n".join(tree_lines))
-                f.write("\n```\n\n")
-                f.write("\n".join(output_buffer[len(tree_lines) + 4:])) # Skip tree header lines
-            print(f"\n[Success] Codebase structural map written to: {output_file}")
-        except Exception as e:
-            print(f"\n[Error] Failed to write output file: {e}")
+        # Scenario C: Regular structural map (Only included if no targeting flags are set)
+        elif not is_filtering_active:
+            ast_signature = extract_signatures(file_path, ext)
+            if ast_signature:
+                output_lines.append(ast_signature)
+                output_lines.append("=" * 60)
+
+    try:
+        with open(output_file, "w", encoding="utf-8") as f:
+            f.write("\n".join(output_lines))
+        print(f"[Success] Processed mapping saved to: {output_file}")
+    except IOError as e:
+        print(f"[Error] Failed writing output file: {e}")
