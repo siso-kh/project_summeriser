@@ -9,6 +9,7 @@ A lightweight, AST-driven repository mapping tool designed to scan codebases, pa
 - [Prerequisites](#prerequisites)
 - [Installation & Deployment](#installation--deployment)
 - [Usage](#usage)
+- [Using as a System-Wide Tool](#using-as-a-system-wide-tool)
 - [Running Tests](#running-tests)
 - [Future Improvements](#future-improvements)
 
@@ -62,7 +63,7 @@ ai-repo-mapper/
 2. **Set Up a Virtual Environment**
    ```bash
    python -m venv venv
-   source venv/bin/activate  # On Windows: venv\\Scripts\\activate
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
    ```
 
 3. **Install Dependencies**
@@ -82,6 +83,41 @@ python main.py --path /path/to/your/project
 
 # Example mapping current directory
 python main.py --path .
+```
+
+---
+
+## Using as a System-Wide Tool
+
+To use `ai-repo-mapper` globally across any project without manually copying or referencing the script directory, you can create a system alias or a wrapper executable.
+
+### Option 1: Using a Bash Alias (Linux/macOS)
+Add the following line to your shell configuration file (`~/.bashrc`, `~/.zshrc`, etc.):
+
+```bash
+alias repomap='python /absolute/path/to/ai-repo-mapper/main.py'
+```
+Reload your shell configuration (e.g., `source ~/.bashrc`). You can now run `repomap --path .` from any directory.
+
+### Option 2: Wrapper Script in PATH (Linux/macOS)
+Create an executable bash script in a directory included in your system's `PATH` (e.g., `~/.local/bin/repomap`):
+
+```bash
+#!/bin/bash
+# Optional: Activate virtual environment if you used one during installation
+# source /absolute/path/to/ai-repo-mapper/venv/bin/activate
+python /absolute/path/to/ai-repo-mapper/main.py "$@"
+```
+Make the script executable:
+```bash
+chmod +x ~/.local/bin/repomap
+```
+
+### Option 3: Windows (Batch Wrapper)
+Create a file named `repomap.bat` in a folder that is in your system's `PATH` (e.g., a custom `C:\Scripts` directory):
+```cmd
+@echo off
+python C:\absolute\path\to\ai-repo-mapper\main.py %*
 ```
 
 ---
