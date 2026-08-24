@@ -1,8 +1,9 @@
 import json
 import os
 import re
-from .parser_engine import extract_signatures, extract_specific_symbols
-from .token_counter import estimate_tokens, format_token_count
+from parser_engine import extract_signatures, extract_specific_symbols
+from token_counter import estimate_tokens, format_token_count
+from scanner import detect_secrets, redact_secrets
 
 LOGIC_EXTENSIONS = {".py", ".js", ".ts", ".go", ".cpp", ".c", ".java", ".rb", ".php"}
 
@@ -104,7 +105,7 @@ def parse_smart_imports(target_file: str, all_files: list[str]) -> dict[str, set
 
     return dependencies
 
-def map_validated_files(file_list: list[str], output_file: str = "codebase_map.md", dump_mode="none", dump_files=None, dump_smart=None, output_format="markdown"):
+def map_validated_files(file_list: list[str], output_file: str = "codebase_map.md", dump_mode="none", dump_files=None, dump_smart=None, output_format="markdown", redact_secrets_flag: bool = True):
     """Generates an optimized map focusing strictly on requested targets and slices."""
     dump_files = dump_files or []
     dump_smart = dump_smart or []
@@ -198,7 +199,14 @@ def map_validated_files(file_list: list[str], output_file: str = "codebase_map.m
                 file_entry["mode"] = "full"
                 try:
                     with open(file_path, "r", encoding="utf-8", errors="replace") as f:
-                        file_entry["source"] = f.read()
+                        source = f.read()
+                    # Security: Detect and redact secrets
+                    if redact_secrets_flag:
+                        findings = detect_secrets(source)
+                        if findings:
+                            print(f"[Security] Found {len(findings)} potential secret(s) in {file_path}")
+                            source = redact_secrets(source)
+                    file_entry["source"] = source
                 except Exception:
                     file_entry["source"] = f"// Error reading file"
             elif file_path in sliced_dump_targets:

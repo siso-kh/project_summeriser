@@ -1,8 +1,15 @@
 import json
+import logging
 import os
 import re
 from parser_engine import extract_signatures, extract_specific_symbols
 from token_counter import estimate_tokens, format_token_count
+from scanner import detect_secrets, redact_secrets
+
+# ---------------------------------------------------------------------------
+# LOGGING CONFIGURATION
+# ---------------------------------------------------------------------------
+logger = logging.getLogger("ai_repo_mapper")
 
 LOGIC_EXTENSIONS = {".py", ".js", ".ts", ".go", ".cpp", ".c", ".java", ".rb", ".php"}
 
@@ -104,7 +111,7 @@ def parse_smart_imports(target_file: str, all_files: list[str]) -> dict[str, set
 
     return dependencies
 
-def map_validated_files(file_list: list[str], output_file: str = "codebase_map.md", dump_mode="none", dump_files=None, dump_smart=None, output_format="markdown"):
+def map_validated_files(file_list: list[str], output_file: str = "codebase_map.md", dump_mode="none", dump_files=None, dump_smart=None, output_format="markdown", redact_secrets_flag: bool = True):
     """Generates an optimized map focusing strictly on requested targets and slices."""
     dump_files = dump_files or []
     dump_smart = dump_smart or []
@@ -139,7 +146,7 @@ def map_validated_files(file_list: list[str], output_file: str = "codebase_map.m
 
     # Warn user if filtering was active but nothing matched
     if is_filtering_active and not full_dump_targets and not sliced_dump_targets:
-        print("[Warning] No files matched your filtering criteria. Output will be empty.")
+        logger.warning("No files matched your filtering criteria. Output will be empty.")
 
     output_lines = ["# Codebase Map\n"]
 
@@ -198,7 +205,14 @@ def map_validated_files(file_list: list[str], output_file: str = "codebase_map.m
                 file_entry["mode"] = "full"
                 try:
                     with open(file_path, "r", encoding="utf-8", errors="replace") as f:
-                        file_entry["source"] = f.read()
+                        source = f.read()
+                    # Security: Detect and redact secrets
+                    if redact_secrets_flag:
+                        findings = detect_secrets(source)
+                        if findings:
+                            logger.warning(f"Security: Found {len(findings)} potential secret(s) in {file_path}")
+                            source = redact_secrets(source)
+                    file_entry["source"] = source
                 except Exception:
                     file_entry["source"] = f"// Error reading file"
             elif file_path in sliced_dump_targets:
@@ -224,10 +238,10 @@ def map_validated_files(file_list: list[str], output_file: str = "codebase_map.m
             with open(output_file, "w", encoding="utf-8") as f:
                 f.write(final_output)
         
-        print(f"[Success] Processed mapping saved to: {output_file}")
+        logger.info(f"Processed mapping saved to: {output_file}")
         # Report token count for LLM context planning
         final_output = "\n".join(output_lines)
         token_count = estimate_tokens(final_output)
-        print(f"[Info] Estimated token count: {format_token_count(token_count)}")
+        logger.info(f"Estimated token count: {format_token_count(token_count)}")
     except IOError as e:
-        print(f"[Error] Failed writing output file: {e}")
+        logger.error(f"Failed writing output file: {e}")

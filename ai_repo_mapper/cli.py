@@ -35,6 +35,14 @@ def main():
                         help="Specific files to dump completely (e.g., --dump-files main.py utils.js)")
     parser.add_argument("--dump-smart", nargs="+", default=[],
                         help="Target file to dump, plus automatically dump its local imports.")
+    
+    # Security Flags
+    parser.add_argument("--follow-symlinks", action="store_true", default=False,
+                        help="Follow symbolic links (disabled by default for security)")
+    parser.add_argument("--max-file-size", type=int, default=10,
+                        help="Maximum file size in MB (default: 10)")
+    parser.add_argument("--no-redact", action="store_true", default=False,
+                        help="Disable automatic secret redaction in output")
 
     args = parser.parse_args()
 
@@ -44,7 +52,11 @@ def main():
         sys.exit(1)
 
     print(f"Scanning target directory: {args.target_dir}")
-    valid_files = get_valid_files(args.target_dir)
+    valid_files = get_valid_files(
+        args.target_dir,
+        follow_symlinks=args.follow_symlinks,
+        max_file_size=args.max_file_size * 1024 * 1024  # Convert MB to bytes
+    )
 
     if not valid_files:
         print("No valid files found. Exiting.")
@@ -57,7 +69,8 @@ def main():
         dump_mode=args.dump,
         dump_files=args.dump_files,
         dump_smart=args.dump_smart,
-        output_format=args.format
+        output_format=args.format,
+        redact_secrets_flag=not args.no_redact
     )
 
 

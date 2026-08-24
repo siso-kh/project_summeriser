@@ -6,6 +6,7 @@ and verifying output files, exit codes, and console messages.
 """
 
 import io
+import logging
 import os
 import sys
 import subprocess
@@ -16,6 +17,13 @@ import tempfile
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
     sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
+
+# Configure logging to output to stdout for tests
+logging.basicConfig(
+    level=logging.WARNING,
+    format="%(message)s",
+    stream=sys.stdout
+)
 
 # ---------------------------------------------------------------------------
 # CONFIGURATION
@@ -342,10 +350,11 @@ def test_dump_files():
             ["--dump-files", "nonexistent.py", "--output", output_file2],
             cwd=tmpdir
         )
+        # Logger output goes to stderr
         assert_test(
             "Warning shown for non-matching target",
-            "No files matched" in result.stdout,
-            f"stdout: {result.stdout}"
+            "No files matched" in result.stderr,
+            f"stderr: {result.stderr}"
         )
     finally:
         shutil.rmtree(tmpdir)
@@ -433,10 +442,11 @@ def test_error_file_path():
             result.returncode == 1,
             f"Got: {result.returncode}"
         )
+        # Logger output goes to stderr
         assert_test(
             "Error message mentions 'is a file'",
-            "is a file" in result.stdout,
-            f"stdout: {result.stdout}"
+            "is a file" in result.stderr,
+            f"stderr: {result.stderr}"
         )
     finally:
         shutil.rmtree(tmpdir)
@@ -455,10 +465,11 @@ def test_error_nonexistent_dir():
         result.returncode == 0,
         f"Got: {result.returncode}"
     )
+    # Logger output goes to stderr
     assert_test(
         "Message says no valid files found",
-        "No valid files found" in result.stdout,
-        f"stdout: {result.stdout}"
+        "No valid files found" in result.stderr,
+        f"stderr: {result.stderr}"
     )
 
 
@@ -479,10 +490,11 @@ def test_token_count_in_output():
             "Exit code is 0",
             result.returncode == 0,
         )
+        # Logger output goes to stderr
         assert_test(
-            "Token count shown in stdout",
-            "Estimated token count:" in result.stdout,
-            f"stdout: {result.stdout}"
+            "Token count shown in output",
+            "Estimated token count:" in result.stderr,
+            f"stderr: {result.stderr}"
         )
     finally:
         shutil.rmtree(tmpdir)
@@ -508,10 +520,11 @@ def test_no_files_found():
             "Exit code is 0",
             result.returncode == 0,
         )
+        # Logger output goes to stderr
         assert_test(
             "No valid files message",
-            "No valid files found" in result.stdout,
-            f"stdout: {result.stdout}"
+            "No valid files found" in result.stderr,
+            f"stderr: {result.stderr}"
         )
     finally:
         shutil.rmtree(tmpdir)

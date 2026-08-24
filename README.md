@@ -53,8 +53,10 @@ ai-repo-mapper/
 - **Smart Import Resolution**: `--dump-smart` follows imports and extracts only the referenced symbols.
 - **Token Counting**: Estimates token count for LLM context planning.
 - **Robust Error Handling**: Graceful handling of invalid config, syntax errors, binary files, and Unicode content.
+- **Security Features**: Path traversal protection, symlink detection, file size limits, binary detection, and automatic secret redaction.
 - **Performance Benchmarks**: Built-in benchmark suite with regression thresholds to catch slowdowns.
-- **Comprehensive Testing**: 103 tests covering unit, integration, and performance scenarios.
+- **Reliability**: Structured logging, config validation, deterministic output, and graceful error handling.
+- **Comprehensive Testing**: 153 tests covering unit, integration, security, reliability, and performance scenarios.
 
 ---
 
@@ -138,6 +140,9 @@ repo-mapper --dump-smart main.py
 | `--dump` | Dump mode: `none`, `logic`, `all` | `none` |
 | `--dump-files` | Specific files to dump completely | `[]` |
 | `--dump-smart` | Target file + auto-dump its imports | `[]` |
+| `--follow-symlinks` | Follow symbolic links (security risk) | `false` |
+| `--max-file-size` | Maximum file size in MB | `10` |
+| `--no-redact` | Disable automatic secret redaction | `false` |
 
 ---
 
@@ -192,6 +197,54 @@ alias repomap='python /absolute/path/to/project_summeriser/main.py'
 
 ---
 
+## Security
+
+AI Repo Mapper includes built-in security features:
+
+| Feature | Description |
+|---------|-------------|
+| **Path Traversal Protection** | Prevents accessing files outside the target directory |
+| **Symlink Detection** | Skips symbolic links by default (use `--follow-symlinks` to enable) |
+| **File Size Limits** | Skips files larger than `--max-file-size` (default: 10MB) |
+| **Binary Detection** | Automatically skips binary files |
+| **Secret Redaction** | Detects and redacts API keys, passwords, and tokens in output |
+
+```bash
+# Enable symlink following (use with caution)
+repo-mapper --follow-symlinks /path/to/project
+
+# Set custom file size limit
+repo-mapper --max-file-size 5 /path/to/project
+
+# Disable secret redaction
+repo-mapper --no-redact /path/to/project
+```
+
+---
+
+## Reliability
+
+AI Repo Mapper ensures reliability through:
+
+| Feature | Description |
+|---------|-------------|
+| **Structured Logging** | Uses Python `logging` module with timestamps and log levels |
+| **Config Validation** | Validates config.json schema on load, falls back to defaults |
+| **Deterministic Output** | Same input always produces same output (for caching) |
+| **Graceful Error Handling** | Never crashes, always provides useful error messages |
+| **Verbose Mode** | Use `--verbose` for detailed debug output |
+
+```bash
+# Enable verbose logging
+repo-mapper --verbose /path/to/project
+
+# Log levels: DEBUG, INFO, WARNING, ERROR
+# Default level: INFO
+# Verbose level: DEBUG
+```
+
+---
+
 ## Running Tests
 
 ```bash
@@ -199,7 +252,9 @@ alias repomap='python /absolute/path/to/project_summeriser/main.py'
 cd tests
 python run_test.py          # Original AST extraction tests
 python test_fixes.py        # Unit tests for bug fixes (39 tests)
-python test_integration.py  # Integration tests for CLI (39 tests)
+python test_integration.py  # Integration tests for CLI (53 tests)
+python test_security.py     # Security tests (20 tests)
+python test_reliability.py  # Reliability tests (17 tests)
 python test_benchmarks.py   # Performance benchmarks (24 tests)
 
 # Run from project root
