@@ -111,7 +111,7 @@ def parse_smart_imports(target_file: str, all_files: list[str]) -> dict[str, set
 
     return dependencies
 
-def map_validated_files(file_list: list[str], output_file: str = "codebase_map.md", dump_mode="none", dump_files=None, dump_smart=None, output_format="markdown", redact_secrets_flag: bool = True):
+def map_validated_files(file_list: list[str], output_file: str = "codebase_map.md", dump_mode="none", dump_files=None, dump_smart=None, output_format="markdown", redact_secrets_flag: bool = True, progress_callback=None):
     """Generates an optimized map focusing strictly on requested targets and slices."""
     dump_files = dump_files or []
     dump_smart = dump_smart or []
@@ -149,8 +149,13 @@ def map_validated_files(file_list: list[str], output_file: str = "codebase_map.m
         logger.warning("No files matched your filtering criteria. Output will be empty.")
 
     output_lines = ["# Codebase Map\n"]
+    total_files = len(file_list)
 
-    for file_path in file_list:
+    for idx, file_path in enumerate(file_list):
+        # Report progress
+        if progress_callback:
+            progress_callback(idx + 1, total_files, file_path)
+        
         ext = os.path.splitext(file_path)[1]
         
         # Scenario A: Full Dump Requested

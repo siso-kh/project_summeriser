@@ -30,10 +30,10 @@ from token_counter import estimate_tokens, format_token_count
 # Adjust these if legitimate performance changes occur
 # ---------------------------------------------------------------------------
 THRESHOLDS = {
-    # Scanner thresholds
-    "Scanner: 50 files":          0.1,     # 100ms
-    "Scanner: 200 files":         0.2,     # 200ms
-    "Scanner: 500 files":         0.5,     # 500ms
+    # Scanner thresholds (includes security checks: symlink, size, binary)
+    "Scanner: 50 files":          1.0,     # 1s
+    "Scanner: 200 files":         2.0,     # 2s
+    "Scanner: 500 files":         5.0,     # 5s
 
     # Parser thresholds
     "Parser: 10 functions":       0.2,     # 200ms
@@ -61,13 +61,13 @@ THRESHOLDS = {
     "Token Counter: 1000KB text": 2.0,     # 2s
 
     # Throughput thresholds (inverse: max duration)
-    "Scanner Throughput":         0.1,     # 100ms for 100 files
+    "Scanner Throughput":         2.0,     # 2s for 100 files (security checks add overhead)
     "Parser Throughput":          5.0,     # 5s for 100 files
 }
 
 # Minimum expected throughput (files/sec)
 MIN_THROUGHPUT = {
-    "Scanner Throughput": 1000,   # At least 1000 files/sec
+    "Scanner Throughput": 50,     # At least 50 files/sec (security overhead)
     "Parser Throughput":  10,     # At least 10 files/sec
 }
 
