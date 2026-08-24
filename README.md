@@ -9,8 +9,11 @@ A lightweight, AST-driven repository mapping tool designed to scan codebases, pa
 - [Prerequisites](#prerequisites)
 - [Installation & Deployment](#installation--deployment)
 - [Usage](#usage)
+- [CLI Arguments](#cli-arguments)
+- [Export Formats](#export-formats)
 - [Using as a System-Wide Tool](#using-as-a-system-wide-tool)
 - [Running Tests](#running-tests)
+- [Performance](#performance)
 - [Future Improvements](#future-improvements)
 
 ---
@@ -27,21 +30,31 @@ The project is structured into clear modular components:
 
 ```
 ai-repo-mapper/
-├── main.py            # CLI entry point parsing user arguments
-├── man_repo.py        # Repository scanner and mapper orchestrator
-├── scanner.py         # Gitignore loader and path matching logic via pathspec
-├── parser_engine.py   # Tree-sitter AST extraction engine for Python and JavaScript
-└── run_test.py        # Test runner using embedded mock snippets
+├── main.py              # CLI entry point parsing user arguments
+├── map_repo.py          # Repository mapper orchestrator with export formats
+├── scanner.py           # Gitignore loader and path matching logic via pathspec
+├── parser_engine.py     # Tree-sitter AST extraction engine (Python, JS, TS, Go, HTML)
+├── token_counter.py     # Token estimation for LLM context planning
+├── config.json          # Configuration for ignored dirs and supported extensions
+└── tests/
+    ├── run_test.py      # Original test runner with mock snippets
+    ├── test_fixes.py    # Unit tests for bug fixes (39 tests)
+    ├── test_integration.py  # Integration tests for CLI workflow (39 tests)
+    └── test_benchmarks.py   # Performance benchmarks with regression thresholds (24 tests)
 ```
 
 ---
 
 ## Features
 
-- **AST-Based Parsing**: Precise extraction of code signatures using Tree-sitter parsers for Python and JavaScript.
+- **Multi-Language AST Parsing**: Precise extraction of code signatures using Tree-sitter parsers for Python, JavaScript, TypeScript, Go, and HTML.
 - **Smart Filtering**: Automatically respects `.gitignore` rules and custom exclusion directives using `pathspec`.
-- **Extensible Design**: Clean separation between file scanning (`scanner.py`), file orchestration (`man_repo.py`), and syntax parsing (`parser_engine.py`).
-- **Zero-Dependency Testing**: Includes an isolated test harness (`run_test.py`) with mock Python and JavaScript samples.
+- **Multiple Export Formats**: Output maps as Markdown (default), JSON, or YAML.
+- **Smart Import Resolution**: `--dump-smart` follows imports and extracts only the referenced symbols.
+- **Token Counting**: Estimates token count for LLM context planning.
+- **Robust Error Handling**: Graceful handling of invalid config, syntax errors, binary files, and Unicode content.
+- **Performance Benchmarks**: Built-in benchmark suite with regression thresholds to catch slowdowns.
+- **Comprehensive Testing**: 103 tests covering unit, integration, and performance scenarios.
 
 ---
 
@@ -75,46 +88,102 @@ ai-repo-mapper/
 
 ## Usage
 
-Run the tool from the command line by passing the target repository path:
-
 ```bash
-# Basic usage
-python main.py --path /path/to/your/project
+# Basic usage - scan current directory, output to codebase_map.md
+python main.py
 
-# Example mapping current directory
-python main.py --path .
+# Scan specific directory
+python main.py /path/to/project
+
+# Custom output file
+python main.py --output my_map.md
+
+# Export as JSON
+python main.py --format json --output map.json
+
+# Export as YAML
+python main.py --format yaml --output map.yaml
+
+# Dump all source files
+python main.py --dump all
+
+# Dump only programming files
+python main.py --dump logic
+
+# Dump specific files
+python main.py --dump-files main.py scanner.py
+
+# Smart dump - follows imports
+python main.py --dump-smart main.py
 ```
+
+---
+
+## CLI Arguments
+
+| Argument | Description | Default |
+|----------|-------------|---------|
+| `target_dir` | Directory to scan | `./` |
+| `--output` | Output file path | `codebase_map.md` |
+| `--format` | Output format: `markdown`, `json`, `yaml` | `markdown` |
+| `--dump` | Dump mode: `none`, `logic`, `all` | `none` |
+| `--dump-files` | Specific files to dump completely | `[]` |
+| `--dump-smart` | Target file + auto-dump its imports | `[]` |
+
+---
+
+## Export Formats
+
+### Markdown (default)
+```bash
+python main.py --output map.md
+```
+Produces a human-readable Markdown file with code signatures.
+
+### JSON
+```bash
+python main.py --format json --output map.json
+```
+Produces structured JSON with metadata and file entries:
+```json
+{
+  "metadata": {
+    "total_files": 13,
+    "generated_by": "AI Repo Mapper"
+  },
+  "files": [
+    {
+      "path": "./main.py",
+      "extension": ".py",
+      "signatures": ["def main():"],
+      "source": null
+    }
+  ]
+}
+```
+
+### YAML
+```bash
+python main.py --format yaml --output map.yaml
+```
+Produces YAML without requiring PyYAML dependency.
 
 ---
 
 ## Using as a System-Wide Tool
 
-To use `ai-repo-mapper` globally across any project without manually copying or referencing the script directory, you can create a system alias or a wrapper executable.
-
-### Option 1: Using a Bash Alias (Linux/macOS)
-Add the following line to your shell configuration file (`~/.bashrc`, `~/.zshrc`, etc.):
-
+### Option 1: Bash Alias (Linux/macOS)
 ```bash
 alias repomap='python /absolute/path/to/ai-repo-mapper/main.py'
 ```
-Reload your shell configuration (e.g., `source ~/.bashrc`). You can now run `repomap --path .` from any directory.
 
-### Option 2: Wrapper Script in PATH (Linux/macOS)
-Create an executable bash script in a directory included in your system's `PATH` (e.g., `~/.local/bin/repomap`):
-
+### Option 2: Wrapper Script (Linux/macOS)
 ```bash
 #!/bin/bash
-# Optional: Activate virtual environment if you used one during installation
-# source /absolute/path/to/ai-repo-mapper/venv/bin/activate
 python /absolute/path/to/ai-repo-mapper/main.py "$@"
 ```
-Make the script executable:
-```bash
-chmod +x ~/.local/bin/repomap
-```
 
-### Option 3: Windows (Batch Wrapper)
-Create a file named `repomap.bat` in a folder that is in your system's `PATH` (e.g., a custom `C:\Scripts` directory):
+### Option 3: Windows Batch
 ```cmd
 @echo off
 python C:\absolute\path\to\ai-repo-mapper\main.py %*
@@ -124,23 +193,43 @@ python C:\absolute\path\to\ai-repo-mapper\main.py %*
 
 ## Running Tests
 
-To verify that the Tree-sitter extraction engine is functioning correctly on your environment, run the included test suite:
-
 ```bash
-python run_test.py
+# Run all tests
+cd tests
+python run_test.py          # Original AST extraction tests
+python test_fixes.py        # Unit tests for bug fixes (39 tests)
+python test_integration.py  # Integration tests for CLI (39 tests)
+python test_benchmarks.py   # Performance benchmarks (24 tests)
+
+# Run from project root
+python -c "import sys; sys.path.insert(0, '.'); from tests.run_test import setup_and_execute_tests; setup_and_execute_tests()"
 ```
 
-This will execute AST signature extraction against mock Python (`PYTHON_TEST_CODE`) and JavaScript (`JAVASCRIPT_TEST_CODE`) snippets.
+---
+
+## Performance
+
+Benchmarks are included in `tests/test_benchmarks.py` with regression thresholds:
+
+| Component | Throughput |
+|-----------|------------|
+| Scanner | ~28,000 files/sec |
+| Parser | ~155 files/sec |
+| Full Pipeline (500 files) | ~3.5 seconds |
+
+To run benchmarks:
+```bash
+cd tests && python test_benchmarks.py
+```
 
 ---
 
 ## Future Improvements
 
-- **Additional Language Support**: Expand Tree-sitter integrations to support TypeScript, Go, Rust, C++, and Java.
-- **Output Formats**: Add support for exporting repository maps to Markdown, JSON, YAML, or interactive HTML files.
-- **Performance**: Implement parallel multi-process scanning for large monorepos.
-- **AI Integration**: Support feeding extracted repository maps into LLM context windows for code analysis and architecture Q&A.
+- **Additional Language Support**: Expand Tree-sitter integrations to support Rust, C++, and Java.
+- **Parallel Processing**: Implement multi-process scanning for large monorepos.
+- **AI Integration**: Support feeding extracted repository maps into LLM context windows for code analysis.
 
 ---
 
-*Note: This project was implemented with the help of AI (Gemini).*
+*Note: This project was implemented with the help of AI (Gemini) and Codebuff.*

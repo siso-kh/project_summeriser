@@ -14,7 +14,9 @@ def main():
     parser = argparse.ArgumentParser(description="AI Repository Mapper with Code Dumping")
     
     parser.add_argument("target_dir", type=str, nargs="?", default="./", help="Target directory to scan")
-    parser.add_argument("--output", type=str, default="codebase_map.md", help="Output Markdown file")
+    parser.add_argument("--output", type=str, default="codebase_map.md", help="Output file path")
+    parser.add_argument("--format", choices=["markdown", "json", "yaml"], default="markdown",
+                        help="Output format: markdown (default), json, or yaml")
     
     # Code Dumping Flags
     parser.add_argument("--dump", choices=["none", "logic", "all"], default="none", 
@@ -39,7 +41,7 @@ def main():
         sys.exit(0)
 
     print(f"Found {len(valid_files)} valid files. Starting AST mapping...")
-    map_validated_files(valid_files, args.output, dump_mode=args.dump, dump_files=args.dump_files, dump_smart=args.dump_smart)
+    map_validated_files(valid_files, args.output, dump_mode=args.dump, dump_files=args.dump_files, dump_smart=args.dump_smart, output_format=args.format)
 
 if __name__ == "__main__":
     main()

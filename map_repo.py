@@ -1,9 +1,52 @@
+import json
 import os
 import re
 from parser_engine import extract_signatures, extract_specific_symbols
 from token_counter import estimate_tokens, format_token_count
 
 LOGIC_EXTENSIONS = {".py", ".js", ".ts", ".go", ".cpp", ".c", ".java", ".rb", ".php"}
+
+# ---------------------------------------------------------------------------
+# EXPORT FORMAT HANDLERS
+# ---------------------------------------------------------------------------
+
+def export_json(map_data: dict, output_file: str):
+    """Export map data as JSON."""
+    with open(output_file, "w", encoding="utf-8") as f:
+        json.dump(map_data, f, indent=2, ensure_ascii=False)
+
+
+def export_yaml(map_data: dict, output_file: str):
+    """Export map data as YAML (simple implementation without PyYAML dependency)."""
+    lines = []
+    
+    # Header
+    if "metadata" in map_data:
+        lines.append("metadata:")
+        for key, value in map_data["metadata"].items():
+            lines.append(f"  {key}: {value}")
+        lines.append("")
+    
+    # Files
+    if "files" in map_data:
+        lines.append("files:")
+        for file_info in map_data["files"]:
+            lines.append(f"  - path: {file_info['path']}")
+            lines.append(f"    extension: {file_info['extension']}")
+            if file_info.get("mode"):
+                lines.append(f"    mode: {file_info['mode']}")
+            if file_info.get("signatures"):
+                lines.append("    signatures:")
+                for sig in file_info["signatures"]:
+                    lines.append(f"      - {sig}")
+            if file_info.get("source"):
+                lines.append(f"    source: |")
+                for line in file_info["source"].split("\n"):
+                    lines.append(f"      {line}")
+            lines.append("")
+    
+    with open(output_file, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
 
 def parse_smart_imports(target_file: str, all_files: list[str]) -> dict[str, set[str]]:
     """
@@ -61,7 +104,7 @@ def parse_smart_imports(target_file: str, all_files: list[str]) -> dict[str, set
 
     return dependencies
 
-def map_validated_files(file_list: list[str], output_file: str = "codebase_map.md", dump_mode="none", dump_files=None, dump_smart=None):
+def map_validated_files(file_list: list[str], output_file: str = "codebase_map.md", dump_mode="none", dump_files=None, dump_smart=None, output_format="markdown"):
     """Generates an optimized map focusing strictly on requested targets and slices."""
     dump_files = dump_files or []
     dump_smart = dump_smart or []
@@ -132,11 +175,58 @@ def map_validated_files(file_list: list[str], output_file: str = "codebase_map.m
                 output_lines.append("=" * 60)
 
     try:
-        final_output = "\n".join(output_lines)
-        with open(output_file, "w", encoding="utf-8") as f:
-            f.write(final_output)
+        # Build structured data for JSON/YAML export
+        map_data = {
+            "metadata": {
+                "total_files": len(file_list),
+                "generated_by": "AI Repo Mapper",
+            },
+            "files": []
+        }
+        
+        for file_path in file_list:
+            ext = os.path.splitext(file_path)[1]
+            file_entry = {
+                "path": file_path,
+                "extension": ext,
+                "mode": None,
+                "signatures": [],
+                "source": None
+            }
+            
+            if file_path in full_dump_targets:
+                file_entry["mode"] = "full"
+                try:
+                    with open(file_path, "r", encoding="utf-8", errors="replace") as f:
+                        file_entry["source"] = f.read()
+                except Exception:
+                    file_entry["source"] = f"// Error reading file"
+            elif file_path in sliced_dump_targets:
+                file_entry["mode"] = "sliced"
+                symbols_to_extract = sliced_dump_targets[file_path]
+                sliced_code = extract_specific_symbols(file_path, ext, symbols_to_extract)
+                file_entry["signatures"] = list(symbols_to_extract)
+                file_entry["source"] = sliced_code if sliced_code else None
+            elif not is_filtering_active:
+                ast_signature = extract_signatures(file_path, ext)
+                if ast_signature:
+                    file_entry["signatures"] = ast_signature.split("\n")
+            
+            map_data["files"].append(file_entry)
+        
+        # Export based on format
+        if output_format == "json":
+            export_json(map_data, output_file)
+        elif output_format == "yaml":
+            export_yaml(map_data, output_file)
+        else:  # markdown (default)
+            final_output = "\n".join(output_lines)
+            with open(output_file, "w", encoding="utf-8") as f:
+                f.write(final_output)
+        
         print(f"[Success] Processed mapping saved to: {output_file}")
         # Report token count for LLM context planning
+        final_output = "\n".join(output_lines)
         token_count = estimate_tokens(final_output)
         print(f"[Info] Estimated token count: {format_token_count(token_count)}")
     except IOError as e:

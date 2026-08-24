@@ -598,6 +598,121 @@ def test_multiple_dump_files():
         shutil.rmtree(tmpdir)
 
 
+def test_export_json():
+    """Test --format json export."""
+    print("\n" + "=" * 60)
+    print("TEST: Export JSON Format")
+    print("=" * 60)
+
+    tmpdir = tempfile.mkdtemp()
+    try:
+        create_test_project(tmpdir)
+        output_file = os.path.join(tmpdir, "map.json")
+
+        result = run_cli(
+            ["--format", "json", "--output", output_file],
+            cwd=tmpdir
+        )
+        assert_test(
+            "Exit code is 0",
+            result.returncode == 0,
+            f"Got: {result.returncode}, stderr: {result.stderr[:200]}"
+        )
+        assert_test(
+            "JSON output file created",
+            os.path.exists(output_file),
+        )
+
+        content = read_file(output_file)
+        import json
+        try:
+            data = json.loads(content)
+            assert_test(
+                "JSON is valid",
+                True,
+            )
+            assert_test(
+                "JSON has metadata",
+                "metadata" in data,
+            )
+            assert_test(
+                "JSON has files array",
+                "files" in data and isinstance(data["files"], list),
+            )
+            assert_test(
+                "JSON files have path field",
+                all("path" in f for f in data["files"]),
+            )
+        except json.JSONDecodeError as e:
+            assert_test("JSON is valid", False, f"Parse error: {e}")
+    finally:
+        shutil.rmtree(tmpdir)
+
+
+def test_export_yaml():
+    """Test --format yaml export."""
+    print("\n" + "=" * 60)
+    print("TEST: Export YAML Format")
+    print("=" * 60)
+
+    tmpdir = tempfile.mkdtemp()
+    try:
+        create_test_project(tmpdir)
+        output_file = os.path.join(tmpdir, "map.yaml")
+
+        result = run_cli(
+            ["--format", "yaml", "--output", output_file],
+            cwd=tmpdir
+        )
+        assert_test(
+            "Exit code is 0",
+            result.returncode == 0,
+            f"Got: {result.returncode}, stderr: {result.stderr[:200]}"
+        )
+        assert_test(
+            "YAML output file created",
+            os.path.exists(output_file),
+        )
+
+        content = read_file(output_file)
+        assert_test(
+            "YAML has metadata section",
+            "metadata:" in content,
+        )
+        assert_test(
+            "YAML has files section",
+            "files:" in content,
+        )
+        assert_test(
+            "YAML has file entries",
+            "- path:" in content,
+        )
+    finally:
+        shutil.rmtree(tmpdir)
+
+
+def test_format_flag_in_help():
+    """Test that --format flag appears in help."""
+    print("\n" + "=" * 60)
+    print("TEST: --format in Help Text")
+    print("=" * 60)
+
+    result = run_cli(["--help"])
+
+    assert_test(
+        "Help text shows --format option",
+        "--format" in result.stdout,
+    )
+    assert_test(
+        "Help text shows json format",
+        "json" in result.stdout.lower(),
+    )
+    assert_test(
+        "Help text shows yaml format",
+        "yaml" in result.stdout.lower(),
+    )
+
+
 # ===========================================================================
 # MAIN RUNNER
 # ===========================================================================
@@ -619,6 +734,9 @@ if __name__ == "__main__":
     test_help_flag()
     test_invalid_flag()
     test_multiple_dump_files()
+    test_export_json()
+    test_export_yaml()
+    test_format_flag_in_help()
 
     print("\n" + "=" * 60)
     print(f"RESULTS: {passed}/{total} passed, {failed} failed")
