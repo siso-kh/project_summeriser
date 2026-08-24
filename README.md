@@ -65,24 +65,28 @@ ai-repo-mapper/
 
 ---
 
-## Installation & Deployment
+## Installation
 
-1. **Clone the Repository**
-   ```bash
-   git clone https://github.com/your-username/ai-repo-mapper.git
-   cd ai-repo-mapper
-   ```
+### Option 1: Install via pip (recommended)
+```bash
+pip install ai-repo-mapper
+```
 
-2. **Set Up a Virtual Environment**
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
+### Option 2: Install from source
+```bash
+git clone https://github.com/siso-kh/project_summeriser.git
+cd project_summeriser
+pip install -e .
+```
 
-3. **Install Dependencies**
-   ```bash
-   pip install pathspec tree-sitter tree-sitter-python tree-sitter-javascript
-   ```
+### Option 3: Manual installation
+```bash
+git clone https://github.com/siso-kh/project_summeriser.git
+cd project_summeriser
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+pip install -r requirements.txt
+```
 
 ---
 
@@ -90,32 +94,37 @@ ai-repo-mapper/
 
 ```bash
 # Basic usage - scan current directory, output to codebase_map.md
-python main.py
+repo-mapper
+
+# Or run as a module
+python -m ai_repo_mapper
 
 # Scan specific directory
-python main.py /path/to/project
+repo-mapper /path/to/project
 
 # Custom output file
-python main.py --output my_map.md
+repo-mapper --output my_map.md
 
 # Export as JSON
-python main.py --format json --output map.json
+repo-mapper --format json --output map.json
 
 # Export as YAML
-python main.py --format yaml --output map.yaml
+repo-mapper --format yaml --output map.yaml
 
 # Dump all source files
-python main.py --dump all
+repo-mapper --dump all
 
 # Dump only programming files
-python main.py --dump logic
+repo-mapper --dump logic
 
 # Dump specific files
-python main.py --dump-files main.py scanner.py
+repo-mapper --dump-files main.py scanner.py
 
 # Smart dump - follows imports
-python main.py --dump-smart main.py
+repo-mapper --dump-smart main.py
 ```
+
+**Note:** You can also run directly with `python main.py` if installed from source.
 
 ---
 
@@ -172,21 +181,13 @@ Produces YAML without requiring PyYAML dependency.
 
 ## Using as a System-Wide Tool
 
-### Option 1: Bash Alias (Linux/macOS)
-```bash
-alias repomap='python /absolute/path/to/ai-repo-mapper/main.py'
-```
+After installing via `pip install ai-repo-mapper`, the `repo-mapper` command is available globally.
 
-### Option 2: Wrapper Script (Linux/macOS)
-```bash
-#!/bin/bash
-python /absolute/path/to/ai-repo-mapper/main.py "$@"
-```
+For manual installation without pip, you can create an alias:
 
-### Option 3: Windows Batch
-```cmd
-@echo off
-python C:\absolute\path\to\ai-repo-mapper\main.py %*
+```bash
+# Add to ~/.bashrc or ~/.zshrc
+alias repomap='python /absolute/path/to/project_summeriser/main.py'
 ```
 
 ---

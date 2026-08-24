@@ -1,0 +1,20 @@
+{
+  "always_ignore": [
+    ".git",
+    "__pycache__",
+    "node_modules",
+    "venv",
+    ".venv",
+    ".idea",
+    "build",
+    "dist",
+    ".vscode"
+  ],
+  "supported_extensions": [
+    ".py",
+    ".js",
+    ".ts",
+    ".go",
+    ".html"
+  ]
+}
