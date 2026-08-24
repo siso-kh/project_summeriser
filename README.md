@@ -2,7 +2,9 @@
 
 [![PyPI version](https://badge.fury.io/py/ai-repo-mapper.svg)](https://pypi.org/project/ai-repo-mapper/)
 [![Downloads](https://static.pepy.tech/badge/ai-repo-mapper)](https://pypi.org/project/ai-repo-mapper/)
+[![Python](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![GitHub](https://img.shields.io/badge/GitHub-siso--kh%2Fproject__summeriser-black)](https://github.com/siso-kh/project_summeriser)
 
 A lightweight, AST-driven repository mapping tool designed to scan codebases, parse source code files, and extract structured signatures (classes, functions, and key declarations) without relying on fragile regular expressions.
 
@@ -300,36 +302,49 @@ echo "Exit code: $?"
 
 ## Usage
 
-```bash
-# Basic usage - scan current directory, output to codebase_map.md
-repo-mapper
+After installing (`pip install ai-repo-mapper`), you can use either command:
 
-# Or run as a module
+```bash
+# Both work identically:
+repo_mapper          # underscore
+repo-mapper          # hyphen
+
+# Or run as a module:
 python -m ai_repo_mapper
+```
+
+### Examples
+
+```bash
+# Scan current directory, output to codebase_map.md
+repo_mapper
 
 # Scan specific directory
-repo-mapper /path/to/project
+repo_mapper /path/to/project
 
 # Custom output file
-repo-mapper --output my_map.md
+repo_mapper --output my_map.md
 
 # Export as JSON
-repo-mapper --format json --output map.json
+repo_mapper --format json --output map.json
 
 # Export as YAML
-repo-mapper --format yaml --output map.yaml
+repo_mapper --format yaml --output map.yaml
 
 # Dump all source files
-repo-mapper --dump all
+repo_mapper --dump all
 
 # Dump only programming files
-repo-mapper --dump logic
+repo_mapper --dump logic
 
 # Dump specific files
-repo-mapper --dump-files main.py scanner.py
+repo_mapper --dump-files main.py scanner.py
 
 # Smart dump - follows imports
-repo-mapper --dump-smart main.py
+repo_mapper --dump-smart main.py
+
+# Show version
+repo_mapper --version
 ```
 
 **Note:** You can also run directly with `python main.py` if installed from source.
@@ -393,13 +408,40 @@ Produces YAML without requiring PyYAML dependency.
 
 ## Using as a System-Wide Tool
 
-After installing via `pip install ai-repo-mapper`, the `repo-mapper` command is available globally.
-
-For manual installation without pip, you can create an alias:
+After installing via `pip install ai-repo-mapper`, both commands are available globally:
 
 ```bash
-# Add to ~/.bashrc or ~/.zshrc
-alias repomap='python /absolute/path/to/project_summeriser/main.py'
+repo_mapper    # Use underscore
+repo-mapper    # Or use hyphen
+```
+
+### Quick Access from Any Directory
+
+```bash
+# From any project directory, just run:
+repo_mapper
+
+# This will scan the current directory and create codebase_map.md
+```
+
+### Windows Users (PowerShell/CMD)
+
+```powershell
+# After pip install, just type:
+repo_mapper
+
+# Or:
+repo-mapper
+```
+
+### macOS/Linux Users
+
+```bash
+# After pip install, just type:
+repo_mapper
+
+# Or add to your shell profile for autocomplete:
+echo 'alias rm="repo_mapper"' >> ~/.bashrc
 ```
 
 ---

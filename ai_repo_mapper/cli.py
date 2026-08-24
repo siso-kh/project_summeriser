@@ -7,7 +7,7 @@ import time
 from .scanner import get_valid_files
 from .map_repo import map_validated_files
 
-__version__ = "1.1.2"
+__version__ = "1.1.3"
 
 # ---------------------------------------------------------------------------
 # COLOR OUTPUT

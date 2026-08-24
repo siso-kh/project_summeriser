@@ -12,7 +12,7 @@ Features:
 - Progress bars and color output
 """
 
-__version__ = "1.1.2"
+__version__ = "1.1.3"
 __author__ = "AI Repo Mapper Contributors"
 
 from .scanner import get_valid_files
