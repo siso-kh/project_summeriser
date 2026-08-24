@@ -3,11 +3,18 @@ import json
 import pathspec
 
 def load_config() -> dict:
-    """Loads configuration, defaulting to safe parameters if missing."""
+    """Loads configuration, defaulting to safe parameters if missing or invalid."""
     config_path = os.path.join(os.path.dirname(__file__), "config.json")
     if os.path.exists(config_path):
-        with open(config_path, "r", encoding="utf-8") as f:
-            return json.load(f)
+        try:
+            with open(config_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if not isinstance(data, dict):
+                print("[Warning] config.json is not a JSON object — using defaults")
+                return {"always_ignore": [".git", "node_modules", "venv"], "supported_extensions": [".py"]}
+            return data
+        except (json.JSONDecodeError, ValueError):
+            print("[Warning] Invalid config.json — using defaults")
     return {"always_ignore": [".git", "node_modules", "venv"], "supported_extensions": [".py"]}
 
 def load_gitignore(repo_path: str) -> pathspec.PathSpec:

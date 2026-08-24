@@ -1,4 +1,9 @@
 import os
+import sys
+
+# Ensure project root is on the path so parser_engine can be imported
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
 from parser_engine import extract_signatures
 
 # -----------------------------------------------------------------------------

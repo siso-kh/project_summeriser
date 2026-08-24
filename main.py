@@ -1,9 +1,15 @@
 import argparse
+import io
+import os
 import sys
 from scanner import get_valid_files
 from map_repo import map_validated_files
 
 def main():
+    # Ensure Unicode output works on Windows (cp1252)
+    if sys.stdout.encoding != "utf-8":
+        sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+        sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
     # Corrected: Initialize the ArgumentParser directly
     parser = argparse.ArgumentParser(description="AI Repository Mapper with Code Dumping")
     
@@ -19,6 +25,11 @@ def main():
                         help="Target file to dump, plus automatically attempt to dump its local imports.")
 
     args = parser.parse_args()
+
+    # Validate target is a directory, not a file
+    if os.path.isfile(args.target_dir):
+        print(f"[Error] '{args.target_dir}' is a file, not a directory. Please provide a directory path.")
+        sys.exit(1)
 
     print(f"Scanning target directory: {args.target_dir}")
     valid_files = get_valid_files(args.target_dir)

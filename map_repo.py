@@ -1,6 +1,7 @@
 import os
 import re
 from parser_engine import extract_signatures, extract_specific_symbols
+from token_counter import estimate_tokens, format_token_count
 
 LOGIC_EXTENSIONS = {".py", ".js", ".ts", ".go", ".cpp", ".c", ".java", ".rb", ".php"}
 
@@ -16,18 +17,31 @@ def parse_smart_imports(target_file: str, all_files: list[str]) -> dict[str, set
         content = f.read()
 
     # Patterns to extract both the module name AND the specific symbols being imported
-    # Python: from module import func1, ClassA
-    py_pattern = r"from\s+([.\w]+)\s+import\s+([\w\s,]+)"
+    # Python single-line: from module import func1, ClassA
+    py_pattern = r"from\s+([.\w]+)\s+import\s+([\w, ]+)"
+    # Python parenthesized: from module import (func1, ClassA)
+    py_paren_pattern = r"from\s+([.\w]+)\s+import\s+\(([\s\S]*?)\)"
     # JS/TS: import { func1, ClassA } from "./module"
     js_pattern = r"import\s+{(.*?)}\s+from\s+['\"](.*?)['\"]"
 
     dependencies = {}
 
-    # Parse Python Imports
+    # Parse Python Imports (single-line)
     for match in re.findall(py_pattern, content):
         module_part, symbols_part = match
         module_name = module_part.split(".")[-1].lower()
         symbols = {s.strip() for s in symbols_part.split(",") if s.strip()}
+        
+        for file_path in all_files:
+            base_name = os.path.splitext(os.path.basename(file_path))[0].lower()
+            if base_name == module_name and file_path != target_file:
+                dependencies[file_path] = dependencies.get(file_path, set()).union(symbols)
+
+    # Parse Python Imports (parenthesized multi-line)
+    for match in re.findall(py_paren_pattern, content):
+        module_part, symbols_part = match
+        module_name = module_part.split(".")[-1].lower()
+        symbols = {s.strip() for s in re.split(r'[\s,]+', symbols_part) if s.strip()}
         
         for file_path in all_files:
             base_name = os.path.splitext(os.path.basename(file_path))[0].lower()
@@ -80,6 +94,10 @@ def map_validated_files(file_list: list[str], output_file: str = "codebase_map.m
                 if dep_file not in full_dump_targets:
                     sliced_dump_targets[dep_file] = sliced_dump_targets.get(dep_file, set()).union(symbols)
 
+    # Warn user if filtering was active but nothing matched
+    if is_filtering_active and not full_dump_targets and not sliced_dump_targets:
+        print("[Warning] No files matched your filtering criteria. Output will be empty.")
+
     output_lines = ["# Codebase Map\n"]
 
     for file_path in file_list:
@@ -114,8 +132,12 @@ def map_validated_files(file_list: list[str], output_file: str = "codebase_map.m
                 output_lines.append("=" * 60)
 
     try:
+        final_output = "\n".join(output_lines)
         with open(output_file, "w", encoding="utf-8") as f:
-            f.write("\n".join(output_lines))
+            f.write(final_output)
         print(f"[Success] Processed mapping saved to: {output_file}")
+        # Report token count for LLM context planning
+        token_count = estimate_tokens(final_output)
+        print(f"[Info] Estimated token count: {format_token_count(token_count)}")
     except IOError as e:
         print(f"[Error] Failed writing output file: {e}")
